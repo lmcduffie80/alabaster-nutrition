@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
   clerkUsers: [] as string[],
   invited: [] as { emailAddress: string; redirectUrl: string }[],
   inviteFails: false,
-  delivered: [] as { name: string; email: string | null; kind: string; shifts: unknown[] }[][],
+  delivered: [] as { name: string; email: string | null; noEmail: string | null; kind: string; shifts: unknown[] }[][],
 }));
 
 vi.mock("@/lib/server/notify", () => ({
@@ -509,7 +509,7 @@ describe("account deletion", () => {
   });
 });
 
-const { inviteEmployeeAction } = await import("./actions");
+const { inviteEmployeeAction, inviteTeamAction } = await import("./actions");
 const { getMyPinAction } = await import("../schedule/actions");
 
 describe("email invites and self-serve PINs", () => {
@@ -547,6 +547,23 @@ describe("email invites and self-serve PINs", () => {
     expect(state.invited).toEqual([]);
   });
 
+  it("invites the whole team at once and says who was skipped", async () => {
+    state.user = { email: "owner@example.com" };
+    await addEmployeeAction(null, form({ displayName: "Ava", email: "ava@example.com" }));
+    await addEmployeeAction(null, form({ displayName: "Sara", email: "sara@example.com" }));
+    await addEmployeeAction(null, form({ displayName: "Kim", email: "" }));
+    state.clerkUsers = ["ava@example.com"];
+
+    const result = await inviteTeamAction(null, form({}));
+    expect(result?.success).toBe("Invited: Sara. Already signed up: Ava. No email on file: Kim. Add one in their card below.");
+    expect(state.invited.map((i) => i.emailAddress)).toEqual(["sara@example.com"]);
+
+    state.inviteFails = true;
+    expect((await inviteTeamAction(null, form({})))?.success).toBe(
+      "No one new to invite. Already signed up: Ava. No email on file: Kim. Add one in their card below. Couldn't send to Sara. Try again in a minute.",
+    );
+  });
+
   it("lets only the signed-in employee get their own PIN, and a new one replaces the old", async () => {
     state.user = { email: "owner@example.com" };
     await addEmployeeAction(null, form({ displayName: "Ava", email: "ava@example.com", mode: "invite" }));
@@ -569,7 +586,7 @@ describe("email invites and self-serve PINs", () => {
   });
 });
 
-const { addShiftAction, deleteShiftAction, notifyScheduleChangesAction, publishAction } = await import("./actions");
+const { addShiftAction, deleteShiftAction, notifyScheduleChangesAction, publishAction, resendScheduleAction } = await import("./actions");
 const { setNotifyEmailAction } = await import("../schedule/actions");
 
 describe("schedule notices", () => {
@@ -619,6 +636,35 @@ describe("schedule notices", () => {
     state.user = { email: "owner@example.com" };
     await publishAction(null, form({ weekStart: week, publish: "true" }));
     expect(told(state.delivered[0])).toEqual([["Ava", null]]);
+  });
+
+  it("re-sends the week to everyone scheduled and names who it can't email", async () => {
+    await shift("Ava", "2026-11-17");
+    await shift("Sam", "2026-11-18");
+    await shift("Kim", "2026-11-18");
+    state.user = { email: "sam@example.com" };
+    const off = new FormData();
+    off.set("on", "false");
+    await setNotifyEmailAction(off);
+    state.user = { email: "owner@example.com" };
+    await publishAction(null, form({ weekStart: week, publish: "true" }));
+
+    const resent = await resendScheduleAction(null, form({ weekStart: week }));
+    expect(resent?.success).toBe(
+      "Emailed this week's schedule to 1 person. Not emailed: Sam (turned schedule emails off), Kim (no email on file).",
+    );
+    expect(state.delivered[1].map((n) => [n.name, n.kind, n.noEmail])).toEqual([
+      ["Ava", "published", null],
+      ["Sam", "published", "turnedOff"],
+      ["Kim", "published", "missing"],
+    ]);
+  });
+
+  it("says so when no one is scheduled to re-send to", async () => {
+    await publishAction(null, form({ weekStart: week, publish: "true" }));
+    expect(state.delivered).toEqual([[]]);
+    expect(await resendScheduleAction(null, form({ weekStart: week }))).toMatchObject({ success: "No one is scheduled this week yet." });
+    expect(state.delivered).toEqual([[]]);
   });
 
   it("won't notify about a week that isn't published", async () => {

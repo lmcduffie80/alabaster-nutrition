@@ -15,6 +15,8 @@ export type ScheduleNotice = {
   name: string;
   /** Null when they have no email or turned schedule emails off. */
   email: string | null;
+  /** Why `email` is null. */
+  noEmail: "missing" | "turnedOff" | null;
   /** Their phones with the Metzey app and notifications on. */
   devices: string[];
   businessId: number;
@@ -81,6 +83,7 @@ export async function takeNotices(db: Db, weekStart: LocalDate, asked: ScheduleN
       employeeId: person.id,
       name: person.displayName,
       email: person.email && person.notifyEmail ? person.email : null,
+      noEmail: !person.email ? "missing" : person.notifyEmail ? null : "turnedOff",
       devices: devices.get(person.id) ?? [],
       businessId,
       businessName,

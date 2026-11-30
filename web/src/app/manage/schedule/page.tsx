@@ -8,7 +8,7 @@ import { weekSchedule } from "@/lib/server/schedule";
 import { pendingChanges } from "@/lib/server/schedule-notices";
 import { withManager } from "@/lib/server/session";
 import { listEmployees } from "@/lib/server/team";
-import { addShiftAction, deleteShiftAction, notifyScheduleChangesAction, publishAction } from "../actions";
+import { addShiftAction, deleteShiftAction, notifyScheduleChangesAction, publishAction, resendScheduleAction } from "../actions";
 import { ActionForm, SubmitButton } from "../forms";
 
 export default async function SchedulePage({ searchParams }: PageProps<"/manage/schedule">) {
@@ -67,6 +67,16 @@ export default async function SchedulePage({ searchParams }: PageProps<"/manage/
             )}
           </ActionForm>
         </div>
+        {week.publishedAt && (
+          <ActionForm
+            action={resendScheduleAction}
+            confirm="Email this week's schedule to everyone on it, even if they were already told?"
+            className="mt-2 flex flex-wrap justify-end"
+          >
+            <input type="hidden" name="weekStart" value={weekStart} />
+            <SubmitButton variant="secondary">Email this week&rsquo;s schedule to everyone</SubmitButton>
+          </ActionForm>
+        )}
         {week.publishedAt && !pending.neverNotified && pending.changed.length === 0 && (
           <p className="mt-2 text-xs text-ink/60">Changes to a published week show up for the team right away.</p>
         )}

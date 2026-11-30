@@ -36,6 +36,7 @@ const notice = {
   employeeId: "e1",
   name: "Ava<3 Reed",
   email: "ava@example.com",
+  noEmail: null,
   devices: [] as string[],
   businessId: 7,
   businessName: "Alabaster Nutrition",

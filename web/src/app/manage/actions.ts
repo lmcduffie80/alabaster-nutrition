@@ -18,6 +18,7 @@ import {
   assignRandomPin,
   clearEmployeePin,
   getEmployee,
+  listEmployees,
   setEmployeeActive,
   setEmployeePin,
   setManagerPin,
@@ -63,6 +64,32 @@ export async function inviteEmployeeAction(_: FormState, form: FormData) {
     if (!employee.email) throw new UserError("Add their email first, then send the invite.");
     const result = await emailEmployeeInvite(employee.email);
     return { success: inviteMessage(employee.displayName, employee.email, result) };
+  });
+}
+
+/** Emails a sign-up invite to everyone on the team who doesn't have a login yet, and says who was skipped. */
+export async function inviteTeamAction(_: FormState, form: FormData) {
+  return managerForm(form, async (_m, db) => {
+    const team = (await listEmployees(db)).filter((e) => e.role !== "manager");
+    const invited: string[] = [];
+    const signedUp: string[] = [];
+    const failed: string[] = [];
+    for (const employee of team.filter((e) => e.email)) {
+      try {
+        const result = await emailEmployeeInvite(employee.email!);
+        (result === "sent" ? invited : signedUp).push(employee.displayName);
+      } catch {
+        failed.push(employee.displayName);
+      }
+    }
+    const noEmail = team.filter((e) => !e.email).map((e) => e.displayName);
+    const parts = [
+      invited.length ? `Invited: ${invited.join(", ")}.` : "No one new to invite.",
+      signedUp.length && `Already signed up: ${signedUp.join(", ")}.`,
+      noEmail.length && `No email on file: ${noEmail.join(", ")}. Add one in their card below.`,
+      failed.length && `Couldn't send to ${failed.join(", ")}. Try again in a minute.`,
+    ];
+    return { success: parts.filter(Boolean).join(" ") };
   });
 }
 
@@ -212,6 +239,21 @@ export async function notifyScheduleChangesAction(_: FormState, form: FormData) 
     deliverLater(notices, await siteOrigin());
     const names = notices.map((n) => n.name).join(", ");
     return { success: `Told ${names} about their changes${notified(notices)}` };
+  });
+}
+
+/** Emails this week's schedule again to everyone on it, and names who it couldn't reach. */
+export async function resendScheduleAction(_: FormState, form: FormData) {
+  return managerForm(form, async (_m, db) => {
+    const notices = await takeNotices(db, text(form, "weekStart"), "published");
+    if (notices.length === 0) return { success: "No one is scheduled this week yet." };
+    deliverLater(notices, await siteOrigin());
+    const emailed = notices.filter((n) => n.email).length;
+    const skipped = notices
+      .filter((n) => n.noEmail)
+      .map((n) => `${n.name} (${n.noEmail === "missing" ? "no email on file" : "turned schedule emails off"})`);
+    const sent = `Emailed this week's schedule to ${emailed} ${emailed === 1 ? "person" : "people"}.`;
+    return { success: skipped.length ? `${sent} Not emailed: ${skipped.join(", ")}.` : sent };
   });
 }
 
