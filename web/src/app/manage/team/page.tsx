@@ -1,7 +1,7 @@
 import { Badge, Card, ColorDot, employeeColor, Field, inputClass, SectionTitle } from "@/components/ui";
 import { withManager } from "@/lib/server/session";
 import { listEmployees, viewablePins, type Employee } from "@/lib/server/team";
-import { addEmployeeAction, inviteEmployeeAction, setActiveAction, setPinAction, updateEmployeeAction } from "../actions";
+import { addEmployeeAction, inviteEmployeeAction, inviteTeamAction, setActiveAction, setPinAction, updateEmployeeAction } from "../actions";
 import { ActionForm, SubmitButton } from "../forms";
 
 export default async function TeamPage() {
@@ -45,6 +45,14 @@ export default async function TeamPage() {
         </Card>
 
         <SectionTitle>Active ({active.length})</SectionTitle>
+        <ActionForm
+          action={inviteTeamAction}
+          confirm="Email a sign-up invite to everyone on the team who doesn't have a Metzey login yet?"
+          className="mb-3 flex flex-wrap items-center gap-3"
+        >
+          <SubmitButton variant="secondary">Email sign-up invites to the team</SubmitButton>
+          <span className="text-xs text-ink/50">Skips anyone already signed up. Re-sending replaces an unused invite.</span>
+        </ActionForm>
         <div className="space-y-2">
           {active.map((employee) => (
             <EmployeeCard key={employee.id} employee={employee} pin={pins.get(employee.id)} />
