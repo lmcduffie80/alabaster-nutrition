@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { schema, type Db } from "@/db";
 import { pinProblem, pinProblemMessage } from "@/lib/domain/pins";
@@ -18,6 +18,8 @@ export type Employee = {
   email: string | null;
   notifyEmail: boolean;
   hasPin: boolean;
+  /** Deleted, but kept for their past punches, shifts or counts; never shown on the Team page. */
+  removed: boolean;
 };
 
 const columns = {
@@ -29,10 +31,15 @@ const columns = {
   email: schema.employee.email,
   notifyEmail: schema.employee.notifyEmail,
   pinDigest: schema.employee.pinDigest,
+  removedAt: schema.employee.removedAt,
 };
 
-function toEmployee({ pinDigest, ...row }: { pinDigest: string | null } & Omit<Employee, "hasPin">): Employee {
-  return { ...row, hasPin: pinDigest !== null };
+function toEmployee({
+  pinDigest,
+  removedAt,
+  ...row
+}: { pinDigest: string | null; removedAt: Date | null } & Omit<Employee, "hasPin" | "removed">): Employee {
+  return { ...row, hasPin: pinDigest !== null, removed: removedAt !== null };
 }
 
 export async function listEmployees(db: Db, options: { includeInactive?: boolean } = {}): Promise<Employee[]> {
@@ -117,12 +124,45 @@ export async function setEmployeeActive(db: Db, id: string, active: boolean) {
   const current = await getEmployee(db, id);
   if (!current) throw new UserError("That employee no longer exists.");
   if (current.role === "manager" && !active) throw new UserError("The manager can't be deactivated.");
+  if (current.removed) throw new UserError("That employee was deleted. Add them again instead.");
   if (active) await assertNameFree(db, current.displayName, id);
   // A returning employee gets a new PIN; their old one may have been given to someone else.
   await db
     .update(schema.employee)
     .set(active ? { active } : { active, pinDigest: null, pinSealed: null })
     .where(eq(schema.employee.id, id));
+}
+
+/**
+ * Deletes someone for good if nothing points at them yet (added by mistake, never worked). Otherwise they are
+ * kept, inactive and hidden from the Team page, with their PIN and email cleared, so past timesheets, schedules
+ * and counts still show their name.
+ */
+export async function deleteEmployee(db: Db, id: string, now: Date): Promise<"deleted" | "removed"> {
+  const current = await getEmployee(db, id);
+  if (!current || current.removed) throw new UserError("That employee no longer exists.");
+  if (current.role === "manager") throw new UserError("The manager can't be deleted.");
+  const { punch, shift, timesheetApproval, inventoryCount, inventoryCountLine } = schema;
+  const uses = await Promise.all([
+    db.select({ id: punch.id }).from(punch).where(eq(punch.employeeId, id)).limit(1),
+    db.select({ id: shift.id }).from(shift).where(eq(shift.employeeId, id)).limit(1),
+    db.select({ id: timesheetApproval.id }).from(timesheetApproval).where(eq(timesheetApproval.employeeId, id)).limit(1),
+    db
+      .select({ id: inventoryCount.id })
+      .from(inventoryCount)
+      .where(or(eq(inventoryCount.startedBy, id), eq(inventoryCount.finishedBy, id)))
+      .limit(1),
+    db.select({ id: inventoryCountLine.countId }).from(inventoryCountLine).where(eq(inventoryCountLine.enteredBy, id)).limit(1),
+  ]);
+  if (uses.every((rows) => rows.length === 0)) {
+    await db.delete(schema.employee).where(eq(schema.employee.id, id));
+    return "deleted";
+  }
+  await db
+    .update(schema.employee)
+    .set({ active: false, removedAt: now, email: null, notifyEmail: false, pinDigest: null, pinSealed: null })
+    .where(eq(schema.employee.id, id));
+  return "removed";
 }
 
 /** Creates a manager's own employee record on first sign-in, so managers can clock in too. */

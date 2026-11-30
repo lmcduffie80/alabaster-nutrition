@@ -1,14 +1,14 @@
 import { Badge, Card, ColorDot, employeeColor, Field, inputClass, SectionTitle } from "@/components/ui";
 import { withManager } from "@/lib/server/session";
 import { listEmployees, viewablePins, type Employee } from "@/lib/server/team";
-import { addEmployeeAction, inviteEmployeeAction, inviteTeamAction, setActiveAction, setPinAction, updateEmployeeAction } from "../actions";
+import { addEmployeeAction, deleteEmployeeAction, inviteEmployeeAction, inviteTeamAction, setActiveAction, setPinAction, updateEmployeeAction } from "../actions";
 import { ActionForm, SubmitButton } from "../forms";
 
 export default async function TeamPage() {
   return withManager(async (db) => {
     const [everyone, pins] = await Promise.all([listEmployees(db, { includeInactive: true }), viewablePins(db)]);
     const active = everyone.filter((e) => e.active);
-    const former = everyone.filter((e) => !e.active);
+    const former = everyone.filter((e) => !e.active && !e.removed);
 
     return (
       <div className="max-w-3xl">
@@ -66,11 +66,14 @@ export default async function TeamPage() {
               {former.map((employee) => (
                 <div key={employee.id} className="flex items-center justify-between px-4 py-2 text-sm">
                   <span className="text-ink/70">{employee.displayName}</span>
-                  <ActionForm action={setActiveAction}>
-                    <input type="hidden" name="id" value={employee.id} />
-                    <input type="hidden" name="active" value="true" />
-                    <SubmitButton variant="quiet">Reactivate</SubmitButton>
-                  </ActionForm>
+                  <span className="flex items-center gap-2">
+                    <ActionForm action={setActiveAction}>
+                      <input type="hidden" name="id" value={employee.id} />
+                      <input type="hidden" name="active" value="true" />
+                      <SubmitButton variant="quiet">Reactivate</SubmitButton>
+                    </ActionForm>
+                    <DeleteButton employee={employee} />
+                  </span>
                 </div>
               ))}
             </Card>
@@ -79,6 +82,18 @@ export default async function TeamPage() {
       </div>
     );
   });
+}
+
+function DeleteButton({ employee }: { employee: Employee }) {
+  return (
+    <ActionForm
+      action={deleteEmployeeAction}
+      confirm={`Delete ${employee.displayName}? They come off the Team page for good and can't sign in or clock in. If they've worked, their past hours stay on timesheets.`}
+    >
+      <input type="hidden" name="id" value={employee.id} />
+      <SubmitButton variant="danger">Delete</SubmitButton>
+    </ActionForm>
+  );
 }
 
 function EmployeeCard({ employee, pin }: { employee: Employee; pin: string | undefined }) {
@@ -166,14 +181,17 @@ function EmployeeCard({ employee, pin }: { employee: Employee; pin: string | und
           )}
 
           {employee.role !== "manager" && (
-            <ActionForm
-              action={setActiveAction}
-              confirm={`Deactivate ${employee.displayName}? Their PIN and phone sign-in stop working. Their hours stay on past timesheets.`}
-            >
-              <input type="hidden" name="id" value={employee.id} />
-              <input type="hidden" name="active" value="false" />
-              <SubmitButton variant="danger">Deactivate</SubmitButton>
-            </ActionForm>
+            <div className="flex flex-wrap items-start gap-3">
+              <ActionForm
+                action={setActiveAction}
+                confirm={`Deactivate ${employee.displayName}? Their PIN and phone sign-in stop working. Their hours stay on past timesheets.`}
+              >
+                <input type="hidden" name="id" value={employee.id} />
+                <input type="hidden" name="active" value="false" />
+                <SubmitButton variant="danger">Deactivate</SubmitButton>
+              </ActionForm>
+              <DeleteButton employee={employee} />
+            </div>
           )}
         </div>
       </details>
