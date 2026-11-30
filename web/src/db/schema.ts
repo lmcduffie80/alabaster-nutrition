@@ -92,6 +92,8 @@ export const employee = pgTable(
     pinSealed: text("pin_sealed"),
     /** Emails when their shifts are published or changed. */
     notifyEmail: boolean("notify_email").notNull().default(true),
+    /** Deleted by a manager but kept, inactive, because past punches, shifts or counts are theirs. */
+    removedAt: timestamp("removed_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

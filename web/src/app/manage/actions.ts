@@ -17,6 +17,7 @@ import {
   addEmployee,
   assignRandomPin,
   clearEmployeePin,
+  deleteEmployee,
   getEmployee,
   listEmployees,
   setEmployeeActive,
@@ -106,6 +107,20 @@ export async function setActiveAction(_: FormState, form: FormData) {
     await setEmployeeActive(db, text(form, "id"), active);
     if (active) return { success: "Reactivated.", pin: await assignRandomPin(db, text(form, "id")) };
     return { success: "Deactivated. Their PIN no longer works." };
+  });
+}
+
+export async function deleteEmployeeAction(_: FormState, form: FormData) {
+  return managerForm(form, async (_m, db) => {
+    const employee = await getEmployee(db, text(form, "id"));
+    const result = await deleteEmployee(db, text(form, "id"), new Date());
+    const name = employee?.displayName ?? "They";
+    return {
+      success:
+        result === "deleted"
+          ? `${name} deleted.`
+          : `${name} removed from the team. Their past hours, shifts and counts stay on the records.`,
+    };
   });
 }
 
@@ -252,8 +267,14 @@ export async function resendScheduleAction(_: FormState, form: FormData) {
     const skipped = notices
       .filter((n) => n.noEmail)
       .map((n) => `${n.name} (${n.noEmail === "missing" ? "no email on file" : "turned schedule emails off"})`);
-    const sent = `Emailed this week's schedule to ${emailed} ${emailed === 1 ? "person" : "people"}.`;
-    return { success: skipped.length ? `${sent} Not emailed: ${skipped.join(", ")}.` : sent };
+    const scheduled = new Set(notices.map((n) => n.employeeId));
+    const offThisWeek = (await listEmployees(db)).filter((e) => e.role !== "manager" && !scheduled.has(e.id)).map((e) => e.displayName);
+    const parts = [
+      `Emailed this week's schedule to ${emailed} ${emailed === 1 ? "person" : "people"}.`,
+      skipped.length && `Not emailed: ${skipped.join(", ")}.`,
+      offThisWeek.length && `Not on this week's schedule: ${offThisWeek.join(", ")}.`,
+    ];
+    return { success: parts.filter(Boolean).join(" ") };
   });
 }
 

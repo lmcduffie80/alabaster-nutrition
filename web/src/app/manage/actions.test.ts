@@ -586,7 +586,8 @@ describe("email invites and self-serve PINs", () => {
   });
 });
 
-const { addShiftAction, deleteShiftAction, notifyScheduleChangesAction, publishAction, resendScheduleAction } = await import("./actions");
+const { addShiftAction, deleteEmployeeAction, deleteShiftAction, notifyScheduleChangesAction, publishAction, resendScheduleAction, setActiveAction } =
+  await import("./actions");
 const { setNotifyEmailAction } = await import("../schedule/actions");
 
 describe("schedule notices", () => {
@@ -642,6 +643,7 @@ describe("schedule notices", () => {
     await shift("Ava", "2026-11-17");
     await shift("Sam", "2026-11-18");
     await shift("Kim", "2026-11-18");
+    await addEmployeeAction(null, form({ displayName: "Cayden", email: "cayden@example.com" }));
     state.user = { email: "sam@example.com" };
     const off = new FormData();
     off.set("on", "false");
@@ -651,7 +653,7 @@ describe("schedule notices", () => {
 
     const resent = await resendScheduleAction(null, form({ weekStart: week }));
     expect(resent?.success).toBe(
-      "Emailed this week's schedule to 1 person. Not emailed: Sam (turned schedule emails off), Kim (no email on file).",
+      "Emailed this week's schedule to 1 person. Not emailed: Sam (turned schedule emails off), Kim (no email on file). Not on this week's schedule: Cayden.",
     );
     expect(state.delivered[1].map((n) => [n.name, n.kind, n.noEmail])).toEqual([
       ["Ava", "published", null],
@@ -665,6 +667,26 @@ describe("schedule notices", () => {
     expect(state.delivered).toEqual([[]]);
     expect(await resendScheduleAction(null, form({ weekStart: week }))).toMatchObject({ success: "No one is scheduled this week yet." });
     expect(state.delivered).toEqual([[]]);
+  });
+
+  it("deletes someone who never worked, and hides someone who did but keeps their shifts", async () => {
+    await shift("Ava", "2026-11-17");
+    const kim = await idOf("Kim");
+    const ava = await idOf("Ava");
+
+    expect(await deleteEmployeeAction(null, form({ id: kim }))).toMatchObject({ success: "Kim deleted." });
+    expect((await employees()).some((e) => e.id === kim)).toBe(false);
+
+    expect(await deleteEmployeeAction(null, form({ id: ava }))).toMatchObject({ success: expect.stringContaining("Ava removed from the team") });
+    const kept = (await employees()).find((e) => e.id === ava)!;
+    expect(kept).toMatchObject({ active: false, email: null, pinDigest: null });
+    expect(kept.removedAt).not.toBeNull();
+    expect(await state.db.select().from(schema.shift).where(eq(schema.shift.employeeId, ava))).toHaveLength(1);
+    expect(await setActiveAction(null, form({ id: ava, active: "true" }))).toMatchObject({ error: expect.stringContaining("deleted") });
+    expect(await deleteEmployeeAction(null, form({ id: ava }))).toMatchObject({ error: "That employee no longer exists." });
+
+    const owner = (await employees()).find((e) => e.role === "manager");
+    if (owner) expect(await deleteEmployeeAction(null, form({ id: owner.id }))).toMatchObject({ error: "The manager can't be deleted." });
   });
 
   it("won't notify about a week that isn't published", async () => {
