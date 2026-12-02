@@ -236,8 +236,8 @@ describe("plan access", () => {
     expect(planAccess({ ...base, billingExempt: true }, now)).toBe("exempt");
   });
 
-  it("runs a 14-day trial, then ends without a plan", () => {
-    const trial = { ...base, trialEndsAt: trialEnd(days(-13.5)) };
+  it("runs a 7-day trial, then ends without a plan", () => {
+    const trial = { ...base, trialEndsAt: trialEnd(days(-6.5)) };
     expect(planAccess(trial, now)).toBe("trial");
     expect(trialDaysLeft(trial, now)).toBe(1);
     expect(planAccess({ ...base, trialEndsAt: days(-0.01) }, now)).toBe("ended");

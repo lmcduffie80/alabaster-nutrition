@@ -109,10 +109,10 @@ describe("starting a business without an invite", () => {
   const start = (overrides: Partial<Parameters<typeof createOwnBusiness>[1]> = {}) =>
     createOwnBusiness(db, { email: "Owner@Shop.com", displayName: "Oli", businessName: "Bean Bar", timeZone: "America/Denver", now, ...overrides });
 
-  it("makes them the manager of a new business on a 14-day trial", async () => {
+  it("makes them the manager of a new business on a 7-day trial", async () => {
     const businessId = await start();
     const business = await withBusiness(db, businessId, getBusiness);
-    expect(business).toMatchObject({ name: "Bean Bar", billingExempt: false, trialEndsAt: later(14), planStatus: null });
+    expect(business).toMatchObject({ name: "Bean Bar", billingExempt: false, trialEndsAt: later(7), planStatus: null });
     expect(await businessesForEmail(db, "owner@shop.com")).toMatchObject([{ businessId, role: "manager" }]);
   });
 
