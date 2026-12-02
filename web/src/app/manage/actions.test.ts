@@ -410,7 +410,7 @@ describe("starting a business without an invite", () => {
     await expect(startBusinessAction(null, form({ name: "Bean Bar", timeZone: "America/Denver" }))).rejects.toThrow("REDIRECT /manage");
     const bar = (await state.db.select().from(schema.business)).find((b) => b.name === "Bean Bar")!;
     expect(bar.billingExempt).toBe(false);
-    expect(bar.trialEndsAt!.getTime()).toBeGreaterThan(Date.now() + 13 * 86_400_000);
+    expect(bar.trialEndsAt!.getTime()).toBeGreaterThan(Date.now() + 6 * 86_400_000);
     expect((await addEmployeeAction(null, form({ displayName: "Dee", email: "" })))?.error).toBeUndefined();
 
     state.user = { email: "unverified@shop.com", verified: false };

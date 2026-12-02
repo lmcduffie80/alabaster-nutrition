@@ -1,4 +1,4 @@
-export const TRIAL_DAYS = 14;
+export const TRIAL_DAYS = 7;
 /** How long a failed renewal keeps working while Stripe retries the card. */
 export const PAST_DUE_GRACE_DAYS = 7;
 export const PLAN_PRICE = "$4.99/month";
