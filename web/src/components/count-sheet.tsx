@@ -128,7 +128,7 @@ export function CountSheet({
 
       <AddItem countId={countId} action={addAction} />
 
-      <div className="sticky bottom-0 mt-5 -mx-4 border-t border-ink/10 bg-white/90 px-4 py-3 backdrop-blur">
+      <div className="sticky bottom-[var(--tabbar-h,0px)] mt-5 -mx-4 border-t border-ink/10 bg-white/90 px-4 py-3 backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-ink/60">
             {filled} of {all.length} counted{unsaved > 0 && ` · ${unsaved} not saved yet`}
