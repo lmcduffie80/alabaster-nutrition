@@ -7,6 +7,7 @@ import { useActionState, useEffect, useRef, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { Button, FormMessage } from "@/components/ui";
 import { lockAction, type FormState } from "./actions";
+import { isActive } from "./nav-links";
 
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
 
@@ -84,7 +85,7 @@ export function SubmitButton({
 
 export function NavLink({ href, children, exact = false }: { href: string; children: ReactNode; exact?: boolean }) {
   const pathname = usePathname();
-  const active = exact || href === "/manage" ? pathname === href : pathname.startsWith(href);
+  const active = isActive(pathname, href, exact);
   return (
     <Link
       href={href}
