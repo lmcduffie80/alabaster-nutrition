@@ -4,6 +4,7 @@ import {
   deliveryCounts,
   formatMoney,
   formatQuantity,
+  countOrder,
   isLow,
   levelsFromOrder,
   onHand,
@@ -94,6 +95,15 @@ describe("stock levels", () => {
     expect(reorderAmount(10, 10)).toBe(0);
     expect(reorderAmount(12, 10)).toBe(0);
     expect(reorderAmount(null, 6)).toBe(6);
+  });
+
+  it("orders from a count only when it's at or below the reorder level and not marked no order", () => {
+    expect(countOrder(1, 2, 8, false)).toBe(7);
+    expect(countOrder(2.5, 3, 8, false)).toBe(6);
+    expect(countOrder(5, 2, 8, false)).toBe(0);
+    expect(countOrder(1, null, 8, false)).toBe(0);
+    expect(countOrder(null, 2, 8, false)).toBe(0);
+    expect(countOrder(1, 2, 8, true)).toBe(0);
   });
 
   it("shows amounts with their unit", () => {

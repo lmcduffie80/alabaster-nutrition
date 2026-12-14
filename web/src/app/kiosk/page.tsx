@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FramedPanel, Wordmark } from "@/components/ui";
+import { LiveRefresh } from "@/components/live-refresh";
 import { getBusiness } from "@/lib/server/business";
+import { openCountId } from "@/lib/server/inventory";
 import { currentKiosk, PLAN_INACTIVE_KIOSK, planFor, withKiosk } from "@/lib/server/session";
 import { Kiosk } from "./kiosk";
 
@@ -40,14 +42,16 @@ export default async function KioskPage() {
       </main>
     );
   }
-  const business = await withKiosk(kiosk, getBusiness);
+  const [business, countId] = await withKiosk(kiosk, (db) => Promise.all([getBusiness(db), openCountId(db)]));
   return (
     <main className="h-dvh select-none overflow-hidden">
       <Kiosk
         autoReturnSeconds={business.kioskAutoReturnSeconds}
         timeZone={business.timeZone}
         businessName={business.name}
+        countOpen={countId !== null}
       />
+      <LiveRefresh seconds={30} />
     </main>
   );
 }

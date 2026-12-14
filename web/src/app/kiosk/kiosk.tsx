@@ -20,6 +20,7 @@ type PadResult = Exclude<PinResult, { kind: "employee" }> | { kind: "ok" };
 type Mode =
   | { kind: "keypad" }
   | { kind: "managerPad" }
+  | { kind: "countPad" }
   | { kind: "employee"; pin: string; view: KioskEmployeeView; loadedAt: number }
   | { kind: "counting"; view: CountScreenView }
   | { kind: "message"; text: string; tone: "ok" | "error" };
@@ -42,10 +43,12 @@ export function Kiosk({
   autoReturnSeconds,
   timeZone,
   businessName,
+  countOpen = false,
 }: {
   autoReturnSeconds: number;
   timeZone: string;
   businessName: string;
+  countOpen?: boolean;
 }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>({ kind: "keypad" });
@@ -53,7 +56,7 @@ export function Kiosk({
 
   useEffect(() => {
     const delay =
-      mode.kind === "employee" || mode.kind === "managerPad"
+      mode.kind === "employee" || mode.kind === "managerPad" || mode.kind === "countPad"
         ? autoReturnSeconds * 1000
         : mode.kind === "counting"
           ? COUNTING_IDLE_MS
@@ -103,9 +106,45 @@ export function Kiosk({
             if (result.kind === "notKiosk") handleNotKiosk();
             return result.kind === "employee" ? { kind: "ok" } : result;
           }}
+          banner={
+            countOpen && (
+              <button
+                type="button"
+                onClick={() => setMode({ kind: "countPad" })}
+                className="mt-4 flex items-center gap-3 rounded-2xl bg-[#f3ead9] px-6 py-4 text-left shadow-sm ring-1 ring-gilt/40 active:bg-gilt/20"
+              >
+                <ClipboardList className="size-7 shrink-0 text-gilt" aria-hidden />
+                <span>
+                  <span className="block text-lg font-semibold">Inventory count waiting</span>
+                  <span className="block text-sm text-ink/70">Tap to start</span>
+                </span>
+              </button>
+            )
+          }
           footer={
             <Button variant="quiet" onClick={() => setMode({ kind: "managerPad" })}>
               <Lock className="size-4" /> Manager
+            </Button>
+          }
+        />
+      )}
+      {mode.kind === "countPad" && (
+        <PinPad
+          key="count"
+          title="Inventory count"
+          subtitle="Enter your PIN to start counting"
+          timeZone={timeZone}
+          businessName={businessName}
+          submit={async (pin) => {
+            const result = await startCounting(pin);
+            if (result.kind === "counting") setMode({ kind: "counting", view: result.view });
+            else if (result.kind === "error") setMode({ kind: "message", text: result.message, tone: "error" });
+            else if (result.kind === "notKiosk") handleNotKiosk();
+            return result.kind === "wrong" || result.kind === "locked" ? result : { kind: "ok" };
+          }}
+          footer={
+            <Button variant="quiet" onClick={() => setMode({ kind: "keypad" })}>
+              Cancel
             </Button>
           }
         />
@@ -186,6 +225,7 @@ function PinPad({
   businessName,
   submit,
   footer,
+  banner,
 }: {
   title: string;
   subtitle: string;
@@ -193,6 +233,7 @@ function PinPad({
   businessName: string;
   submit: (pin: string) => Promise<PadResult>;
   footer: ReactNode;
+  banner?: ReactNode;
 }) {
   const now = useNow();
   const [digits, setDigits] = useState("");
@@ -236,6 +277,7 @@ function PinPad({
       <div className="text-center">
         <Wordmark size="lg" home={false} business={businessName} />
         <p className="mt-3 h-7 font-mono text-lg text-ink/60">{clockTime(now, timeZone)}</p>
+        {banner}
       </div>
 
       <div className="flex flex-col items-center">

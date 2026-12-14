@@ -2,8 +2,8 @@
 
 import { Check, CloudOff, Loader2, Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Button, Card, FramedPanel } from "@/components/ui";
-import { formatQuantity, parseQuantity, round2 } from "@/lib/domain/inventory";
+import { Badge, Button, Card, FramedPanel } from "@/components/ui";
+import { countOrder, formatQuantity, parseQuantity, round2 } from "@/lib/domain/inventory";
 import { addCountItem, enterCount, finishCounting, markNoOrder, type CountScreenView } from "./actions";
 
 type LineState = { value: string; saved: number | null; status: "idle" | "saving" | "saved" | "error"; message?: string };
@@ -12,6 +12,14 @@ const SAVE_DELAY_MS = 500;
 
 function display(value: number | null) {
   return value === null ? "" : String(value);
+}
+
+function typed(value: string) {
+  try {
+    return parseQuantity(value);
+  } catch {
+    return null;
+  }
 }
 
 export function CountScreen({
@@ -158,10 +166,14 @@ export function CountScreen({
                 .filter((l) => l.spotName === spot)
                 .map((line) => {
                   const state = lines[line.itemId];
+                  const order = countOrder(typed(state.value), line.reorderAt, line.orderUpTo, Boolean(noOrder[line.itemId]));
                   return (
                     <div key={line.itemId} className="flex items-center gap-3 px-4 py-3">
                       <div className="min-w-0 flex-1">
-                        <p className="font-medium">{line.name}</p>
+                        <p className="flex flex-wrap items-center gap-2 font-medium">
+                          {line.name}
+                          {order > 0 && <Badge tone="gilt">Order {formatQuantity(order)}</Badge>}
+                        </p>
                         <p className="text-xs text-ink/50">
                           {line.unit}
                           {line.lastCounted !== null && ` · last count ${formatQuantity(line.lastCounted)}`}

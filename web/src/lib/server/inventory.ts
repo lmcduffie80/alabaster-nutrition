@@ -275,6 +275,8 @@ export type CountLineView = {
   name: string;
   unit: string;
   spotName: string;
+  reorderAt: number | null;
+  orderUpTo: number | null;
   lastCounted: number | null;
   quantity: number | null;
   noOrder: boolean;
@@ -305,6 +307,8 @@ export async function getCount(db: Db, id: string): Promise<CountView | null> {
         name: inventoryItem.name,
         unit: inventoryItem.unit,
         spotName: storageSpot.name,
+        reorderAt: inventoryItem.reorderAt,
+        orderUpTo: inventoryItem.orderUpTo,
         quantity: inventoryCountLine.quantity,
         noOrder: inventoryCountLine.noOrder,
         enteredBy: inventoryCountLine.enteredBy,

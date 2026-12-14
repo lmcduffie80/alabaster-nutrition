@@ -5,7 +5,7 @@ import { getBusiness } from "@/lib/server/business";
 import { inventorySummary, listCounts } from "@/lib/server/inventory";
 import { withManager } from "@/lib/server/session";
 import { ActionForm, SubmitButton } from "../../forms";
-import { startCountAction } from "../../inventory-actions";
+import { sendCountAction, startCountAction } from "../../inventory-actions";
 
 export default async function CountsPage() {
   return withManager(async (db, manager) => {
@@ -17,7 +17,16 @@ export default async function CountsPage() {
       <div>
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
           <p className="max-w-xl text-sm text-ink/60">
-            Count here, or on the store iPad: after their PIN, employees tap <strong>Count inventory</strong>.
+            {open ? (
+              <>
+                Sent to the store iPad. Waiting on staff · {open.counted} of {open.total} counted.
+              </>
+            ) : (
+              <>
+                <strong>New count</strong> sends a count to the store iPad. Staff tap the banner on the keypad and enter
+                their PIN to start.
+              </>
+            )}
             {summary.countDue && " A count is due now."}
           </p>
           {open ? (
@@ -28,11 +37,16 @@ export default async function CountsPage() {
               Continue count
             </Link>
           ) : (
-            manager.employeeId && (
-              <ActionForm action={startCountAction}>
-                <SubmitButton>Start a count</SubmitButton>
+            <div className="flex flex-wrap items-start gap-2">
+              <ActionForm action={sendCountAction} className="flex flex-wrap justify-end">
+                <SubmitButton>New count</SubmitButton>
               </ActionForm>
-            )
+              {manager.employeeId && (
+                <ActionForm action={startCountAction}>
+                  <SubmitButton variant="secondary">Count here myself</SubmitButton>
+                </ActionForm>
+              )}
+            </div>
           )}
         </div>
         <Card className="divide-y divide-ink/5 p-0">

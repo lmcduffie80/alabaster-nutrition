@@ -11,6 +11,8 @@ const actions = vi.hoisted(() => ({
   stopCounting: vi.fn(async () => {}),
   enterCount: vi.fn(),
   finishCounting: vi.fn(),
+  markNoOrder: vi.fn(),
+  addCountItem: vi.fn(),
 }));
 vi.mock("./actions", () => actions);
 
@@ -138,6 +140,62 @@ describe("Kiosk", () => {
     });
     expect(actions.finishCounting).toHaveBeenCalledWith({ countId: "c1" });
     expect(screen.getByText("Count finished · 1 skipped")).toBeTruthy();
+  });
+
+  it("shows a banner while a count is waiting, and opens it with the employee's PIN", async () => {
+    const { rerender } = render(<Kiosk autoReturnSeconds={10} timeZone="America/New_York" businessName="Alabaster Nutrition" />);
+    expect(screen.queryByText("Inventory count waiting")).toBeNull();
+
+    actions.startCounting.mockResolvedValueOnce({ kind: "wrong" }).mockResolvedValueOnce({
+      kind: "counting",
+      view: {
+        countId: "c1",
+        lines: [
+          { itemId: "i1", name: "Vanilla protein", unit: "tub", spotName: "Back room", reorderAt: 2, orderUpTo: 8, lastCounted: 4, quantity: null, noOrder: false, enteredBy: null },
+        ],
+      },
+    });
+    rerender(<Kiosk autoReturnSeconds={10} timeZone="America/New_York" businessName="Alabaster Nutrition" countOpen />);
+    fireEvent.click(screen.getByRole("button", { name: /Inventory count waiting/ }));
+    expect(screen.getByText("Enter your PIN to start counting")).toBeTruthy();
+
+    await typePin("1111");
+    expect(screen.getByRole("alert").textContent).toContain("didn’t match");
+    await typePin("4821");
+    expect(actions.startCounting).toHaveBeenLastCalledWith("4821");
+    expect(actions.enterEmployeePin).not.toHaveBeenCalled();
+    expect(screen.getByText("0 of 1 counted")).toBeTruthy();
+  });
+
+  it("says how many to order as each item is counted", async () => {
+    actions.enterEmployeePin.mockResolvedValue({ kind: "employee", view });
+    actions.startCounting.mockResolvedValue({
+      kind: "counting",
+      view: {
+        countId: "c1",
+        lines: [
+          { itemId: "i1", name: "Vanilla protein", unit: "tub", spotName: "Back room", reorderAt: 2, orderUpTo: 8, lastCounted: 4, quantity: null, noOrder: false, enteredBy: null },
+        ],
+      },
+    });
+    actions.markNoOrder.mockResolvedValue({ kind: "noOrderSaved", noOrder: true });
+    render(<Kiosk autoReturnSeconds={10} timeZone="America/New_York" businessName="Alabaster Nutrition" />);
+    await typePin("4821");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Count inventory/ }));
+    });
+    expect(screen.queryByText(/^Order/)).toBeNull();
+
+    const input = screen.getByLabelText("Vanilla protein count");
+    fireEvent.change(input, { target: { value: "5" } });
+    expect(screen.queryByText(/^Order/)).toBeNull();
+    fireEvent.change(input, { target: { value: "1" } });
+    expect(screen.getByText("Order 7")).toBeTruthy();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("checkbox", { name: /No order needed/ }));
+    });
+    expect(screen.queryByText(/^Order/)).toBeNull();
   });
 
   it("keeps a count entry that didn't save and retries it", async () => {

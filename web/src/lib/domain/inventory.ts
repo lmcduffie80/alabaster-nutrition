@@ -43,6 +43,11 @@ export function reorderAmount(onHand: number | null, orderUpTo: number | null) {
   return Math.max(0, Math.ceil(round2(orderUpTo - (onHand ?? 0))));
 }
 
+/** What a counted quantity says to order: nothing unless it's at or below the reorder level. */
+export function countOrder(counted: number | null, reorderAt: number | null, orderUpTo: number | null, noOrder: boolean) {
+  return !noOrder && isLow(counted, reorderAt) ? reorderAmount(counted, orderUpTo) : 0;
+}
+
 /**
  * Where on-hand stock is measured from: the last count, or the starting stock when it is newer (an item
  * set up from a receipt and not counted since). Also says which deliveries came after it. `null` for an
