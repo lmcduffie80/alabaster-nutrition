@@ -108,7 +108,10 @@ export async function lockManager() {
 
 export type CountScreenView = {
   countId: string;
-  lines: Pick<CountLineView, "itemId" | "name" | "unit" | "spotName" | "lastCounted" | "quantity" | "noOrder" | "enteredBy">[];
+  lines: Pick<
+    CountLineView,
+    "itemId" | "name" | "unit" | "spotName" | "reorderAt" | "orderUpTo" | "lastCounted" | "quantity" | "noOrder" | "enteredBy"
+  >[];
 };
 
 export type CountResult =
@@ -125,11 +128,13 @@ async function countScreenView(db: Db, countId: string): Promise<CountScreenView
   const count = await getCount(db, countId);
   return {
     countId,
-    lines: (count?.lines ?? []).map(({ itemId, name, unit, spotName, lastCounted, quantity, noOrder, enteredBy }) => ({
+    lines: (count?.lines ?? []).map(({ itemId, name, unit, spotName, reorderAt, orderUpTo, lastCounted, quantity, noOrder, enteredBy }) => ({
       itemId,
       name,
       unit,
       spotName,
+      reorderAt,
+      orderUpTo,
       lastCounted,
       quantity,
       noOrder,

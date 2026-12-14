@@ -34,6 +34,18 @@ const columns = {
   removedAt: schema.employee.removedAt,
 };
 
+/** The business's manager, for records that need a person when the manager PIN was used. */
+export async function managerEmployeeId(db: Db): Promise<string> {
+  const [manager] = await db
+    .select({ id: schema.employee.id })
+    .from(schema.employee)
+    .where(and(eq(schema.employee.role, "manager"), eq(schema.employee.active, true)))
+    .orderBy(asc(schema.employee.createdAt))
+    .limit(1);
+  if (!manager) throw new UserError("Add a manager on the Team page first.");
+  return manager.id;
+}
+
 function toEmployee({
   pinDigest,
   removedAt,

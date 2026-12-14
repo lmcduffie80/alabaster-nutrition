@@ -227,6 +227,28 @@ describe("inventory count on the kiosk", () => {
     expect(await enterCount({ countId, itemId, quantity: "3" })).toEqual({ kind: "expired" });
     expect((await inventory.getCount(state.db, countId))?.lines[0].quantity).toBeNull();
   });
+
+  it("New count opens one count for the iPad, from email sign-in or the manager PIN", async () => {
+    const { sendCountAction } = await import("./inventory-actions");
+    await setUpKioskWithItem();
+    state.user = { email: "owner@example.com" };
+    await setManagerPinAction(null, form({ pin: "9036", confirm: "9036" }));
+
+    expect(await sendCountAction(null, form({}))).toMatchObject({ success: expect.stringContaining("Sent to the store iPad") });
+    const first = await inventory.openCountId(state.db);
+    expect(first).not.toBeNull();
+    await sendCountAction(null, form({}));
+    expect(await inventory.openCountId(state.db)).toBe(first);
+    expect((await inventory.getCount(state.db, first!))?.lines.map((l) => [l.name, l.reorderAt, l.orderUpTo])).toEqual([["Vanilla protein", 2, 8]]);
+
+    await inventory.cancelCount(state.db, first!, new Date());
+    state.user = null;
+    expect(await unlockManager("9036")).toEqual({ kind: "manager" });
+    expect(await sendCountAction(null, form({}))).toMatchObject({ success: expect.any(String) });
+    const second = await inventory.openCountId(state.db);
+    expect(second).not.toBe(first);
+    expect((await inventory.getCount(state.db, second!))?.startedBy).toBe("Lee");
+  });
 });
 
 describe("inventory manager actions", () => {

@@ -3,10 +3,9 @@ import { and, asc, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import { schema, type Db } from "@/db";
 import { toCsv } from "@/lib/domain/csv";
 import {
-  isLow,
+  countOrder,
   itemTypeLabel,
   itemTypes,
-  reorderAmount,
   round2,
   usageFlag,
   usagePeriods,
@@ -190,7 +189,7 @@ export async function countCsv(db: Db, countId: string) {
   const rows = count.lines.map((line) => {
     const item = itemOf.get(line.itemId)!;
     const cost = costOf.get(item.id) ?? item.defaultUnitCost;
-    const order = !line.noOrder && isLow(line.quantity, item.reorderAt) ? reorderAmount(line.quantity, item.orderUpTo) : 0;
+    const order = countOrder(line.quantity, item.reorderAt, item.orderUpTo, line.noOrder);
     const orderCost = order > 0 && cost !== null ? round2(order * cost) : null;
     if (orderCost !== null) total = round2(total + orderCost);
     return [

@@ -28,6 +28,7 @@ import { attachPhotos, MAX_SCAN_PAGES } from "@/lib/server/invoice-scan";
 import { keepPhotos } from "@/lib/server/photo-store";
 import { addCountSheetItem, saveCountSheet } from "@/lib/server/count-sheet";
 import type { Manager } from "@/lib/server/session";
+import { managerEmployeeId } from "@/lib/server/team";
 import { managerForm, text, type FormState } from "./manager-form";
 
 const paths = ["/manage", "/kiosk"];
@@ -164,6 +165,14 @@ export async function startCountAction(_: FormState, form: FormData) {
   }, { paths });
   if (result?.error) return result;
   redirect(`/manage/inventory/counts/${id}`);
+}
+
+export async function sendCountAction(_: FormState, form: FormData) {
+  return managerForm(form, async (manager, db) => {
+    const startedBy = manager.employeeId ?? (await managerEmployeeId(db));
+    await startOrContinueCount(db, { employeeId: startedBy, now: new Date() });
+    return { success: "Sent to the store iPad. Staff will see it on the keypad." };
+  }, { paths });
 }
 
 export async function saveCountAction(_: FormState, form: FormData) {
