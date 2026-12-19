@@ -1,10 +1,12 @@
-import { UserButton } from "@clerk/nextjs";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
 import { Wordmark } from "@/components/ui";
 import { trialDaysLeft } from "@/lib/domain/billing";
 import { getBusiness } from "@/lib/server/business";
+import { platformOwnerEmails } from "@/lib/server/invites";
 import { planFor, requireManager, withManager } from "@/lib/server/session";
+import { normalizeEmail } from "@/lib/server/team";
 import { KioskLock, NavLink } from "./forms";
 import { MobileTabs } from "./mobile-nav";
 import { billingLink, mainLinks, moreLinks } from "./nav-links";
@@ -19,16 +21,13 @@ export default async function ManageLayout({ children }: LayoutProps<"/manage">)
   ]);
   const daysLeft = trialDaysLeft(billing, new Date());
   const showBilling = access !== "exempt";
-  const account = (
-    <div className="flex items-center gap-2 text-xs text-ink/60">
-      <UserButton />
-      <span>Signed in</span>
-    </div>
-  );
+  const kiosk = manager.via === "kiosk";
+  const account = kiosk ? null : <AccountMenu platform={platformOwnerEmails().has(normalizeEmail(manager.actor))} />;
   return (
     <div className="flex min-h-screen flex-col [--tabbar-h:calc(3.75rem+env(safe-area-inset-bottom))] md:flex-row md:[--tabbar-h:0px]">
-      <header className="border-b border-ink/10 bg-white/80 px-4 py-2 md:hidden print:hidden">
+      <header className="flex items-center justify-between gap-3 border-b border-ink/10 bg-white/80 px-4 py-2 md:hidden print:hidden">
         <Wordmark business={name} />
+        {account}
       </header>
       <nav className="hidden w-44 shrink-0 flex-col gap-1 border-r border-ink/10 bg-white/80 p-3 pt-8 md:flex print:hidden">
         <div className="mb-4">
@@ -40,10 +39,15 @@ export default async function ManageLayout({ children }: LayoutProps<"/manage">)
             {label}
           </NavLink>
         ))}
-        <div className="mt-auto">{manager.via === "kiosk" ? <KioskLock /> : <div className="px-2">{account}</div>}</div>
+        {kiosk && (
+          <div className="mt-auto">
+            <KioskLock />
+          </div>
+        )}
       </nav>
-      <MobileTabs showBilling={showBilling} account={manager.via === "kiosk" ? <KioskLock /> : account} />
-      <main className="flex-1 px-4 py-6 pb-[calc(var(--tabbar-h)+1.5rem)] md:px-8 md:py-8 print:p-0">
+      <MobileTabs showBilling={showBilling} account={kiosk ? <KioskLock /> : null} />
+      <main className="flex-1 px-4 py-6 pb-[calc(var(--tabbar-h)+1.5rem)] md:px-8 md:py-6 print:p-0">
+        {account && <div className="mb-2 hidden justify-end md:flex print:hidden">{account}</div>}
         {access === "trial" && (
           <p className="mb-4 rounded-xl bg-porcelain-light px-4 py-2 text-sm print:hidden">
             Free trial: {daysLeft} {daysLeft === 1 ? "day" : "days"} left.{" "}

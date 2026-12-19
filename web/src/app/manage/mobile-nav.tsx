@@ -6,8 +6,8 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { billingLink, isActive, mainLinks, moreLinks } from "./nav-links";
 
-/** The phone menu: four main tabs along the bottom, everything else under More. */
-export function MobileTabs({ showBilling, account }: { showBilling: boolean; account: ReactNode }) {
+/** The phone menu: four main tabs along the bottom, everything else under More (plus Lock on the store kiosk). */
+export function MobileTabs({ showBilling, account }: { showBilling: boolean; account?: ReactNode }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const more = showBilling ? [...moreLinks, billingLink] : moreLinks;
@@ -41,7 +41,7 @@ export function MobileTabs({ showBilling, account }: { showBilling: boolean; acc
                 {label}
               </Link>
             ))}
-            <div className="border-t border-ink/10 px-3 pt-3">{account}</div>
+            {account && <div className="border-t border-ink/10 px-3 pt-3">{account}</div>}
           </div>
         </>
       )}
