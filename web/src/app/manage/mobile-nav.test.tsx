@@ -16,19 +16,20 @@ describe("MobileTabs", () => {
   });
 
   it("opens More with the rest of the menu and closes when a link is tapped", () => {
-    render(<MobileTabs showBilling account={<span>Account</span>} />);
+    render(<MobileTabs showBilling account={<button type="button">Lock</button>} />);
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.getByRole("link", { name: "Team" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Billing" })).toBeTruthy();
-    expect(screen.getByText("Account")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Lock" })).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "Team" }));
     expect(screen.queryByRole("link", { name: "Team" })).toBeNull();
   });
 
   it("leaves Billing out when the business doesn't pay", () => {
-    render(<MobileTabs showBilling={false} account={null} />);
+    render(<MobileTabs showBilling={false} />);
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     expect(screen.queryByRole("link", { name: "Billing" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Lock" })).toBeNull();
   });
 });

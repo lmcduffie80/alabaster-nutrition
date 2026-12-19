@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AccountMenu } from "@/components/account-menu";
 import { Wordmark } from "@/components/ui";
 
 const tabs = [
@@ -22,6 +23,9 @@ export function PlatformHeader({ current }: { current: (typeof tabs)[number]["hr
             {tab.label}
           </Link>
         ))}
+        <span className="ml-2 flex">
+          <AccountMenu manage />
+        </span>
       </nav>
     </header>
   );
